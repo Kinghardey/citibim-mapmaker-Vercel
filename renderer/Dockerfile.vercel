@@ -1,0 +1,5 @@
+FROM rocker/geospatial:4.4.2
+RUN install2.r --error --skipinstalled plumber httr2 png
+WORKDIR /app
+COPY . .
+CMD ["Rscript", "-e", "plumber::pr_run(plumber::pr('api.R'), host='0.0.0.0', port=as.integer(Sys.getenv('PORT','80')))"]

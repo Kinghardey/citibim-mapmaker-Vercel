@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CitiBIM map maker</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f1f5f8;color:#1c2b36}
+header{background:#0b5a8a;color:#fff;padding:12px 20px;font-weight:600}
+main{display:flex;flex-wrap:wrap;gap:20px;padding:20px}
+section{flex:1 1 280px;max-width:360px}figure{flex:3 1 320px;margin:0}
+label{display:block;margin:0 0 12px}
+input,textarea{display:block;box-sizing:border-box;width:100%;padding:8px;border:1px solid #c9d2da;border-radius:4px;font:inherit}
+button{padding:10px 16px;background:#0b5a8a;color:#fff;border:0;border-radius:4px;font:inherit}
+button:disabled{opacity:.5}img{max-width:100%;border:1px solid #dbe3ea}
+</style>
+<header>CitiBIM map maker</header>
+<main>
+<section id="login">
+  <label>Work email<input id="email" type="email"></label>
+  <label>Password<input id="password" type="password"></label>
+  <button id="signin">Sign in</button>
+</section>
+<section id="form" hidden>
+  <label>Layer (GeoTIFF, GeoPackage or GeoJSON)<input id="file" type="file" accept=".tif,.tiff,.gpkg,.geojson"></label>
+  <label>Map title<input id="title"></label>
+  <label>About this map<textarea id="writeup" rows="4"></textarea></label>
+  <label>No-data value (optional)<input id="nodata" type="number"></label>
+  <button id="preview">Preview map</button>
+</section>
+<figure><p id="status" role="status"></p><img id="map" alt="Map preview" hidden></figure>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sb = supabase.createClient(CONFIG.url, CONFIG.anonKey);
+const show = s => { $('login').hidden = !!s; $('form').hidden = !s; };
+sb.auth.onAuthStateChange((_, s) => show(s));
+$('signin').onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('password').value });
+  $('status').textContent = error ? error.message : '';
+};
+$('preview').onclick = async () => {
+  const f = $('file').files[0];
+  if (!f) return $('status').textContent = 'Choose a layer first.';
+  $('preview').disabled = true;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const path = `${session.user.id}/${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+    const files = sb.storage.from('maps');
+    $('status').textContent = 'Uploading…';
+    const up = await files.upload(path, f);
+    if (up.error) throw up.error;
+    $('status').textContent = 'Drawing the map…';
+    const r = await fetch(CONFIG.renderer + '/render', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ path, title: $('title').value, writeup: $('writeup').value, nodata: $('nodata').value })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const link = await files.createSignedUrl(j.result, 3600);
+    if (link.error) throw link.error;
+    $('map').src = link.data.signedUrl; $('map').hidden = false;
+    $('status').textContent = '';
+  } catch (e) { $('status').textContent = 'Could not draw the map: ' + e.message; }
+  $('preview').disabled = false;
+};
+</script>
+</html>
