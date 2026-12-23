@@ -1,0 +1,8 @@
+fastapi
+python-multipart
+matplotlib
+numpy
+rasterio
+shapely
+pyproj
+pyshp
