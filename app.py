@@ -1,7 +1,7 @@
 import json
 from urllib.parse import quote
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
-from fastapi.responses import Response, FileResponse
+from fastapi.responses import Response, RedirectResponse
 try:
     from mapmaker import render
     ERROR = ""
@@ -18,7 +18,7 @@ def health():
 
 @app.get("/")
 def home():
-    return FileResponse("public/index.html")
+    return RedirectResponse("/index.html")
 
 @app.post("/api/map")
 def make_map(file: UploadFile = File(...), aoi: UploadFile | None = File(None),
