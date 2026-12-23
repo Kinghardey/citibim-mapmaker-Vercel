@@ -2,9 +2,19 @@ import json
 from urllib.parse import quote
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.responses import Response, FileResponse
-from mapmaker import render
+try:
+    from mapmaker import render
+    ERROR = ""
+except Exception:
+    import traceback
+    ERROR = traceback.format_exc()
+    render = None
 
 app = FastAPI()
+
+@app.get("/api/health")
+def health():
+    return {"ok": not ERROR, "error": ERROR}
 
 @app.get("/")
 def home():
